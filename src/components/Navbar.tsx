@@ -1,142 +1,125 @@
-import { useEffect, useState } from 'react'
-import { BRAND, NAV_LINKS } from '../content'
+import { Flame, Github, Moon, Sun, FileText } from 'lucide-react';
+import { PROFILE } from '../data/portfolioData';
+import { SectionId } from '../types';
 
-export function Navbar() {
-  const [open, setOpen] = useState(false)
-  const [scrolled, setScrolled] = useState(false)
+interface NavbarProps {
+  activeSection: SectionId;
+  is404: boolean;
+  theme: 'eclipse' | 'paper';
+  berserkMode: boolean;
+  onNavigateSection: (id: SectionId) => void;
+  onToggleTheme: () => void;
+  onToggleBerserk: () => void;
+  onOpenResume: () => void;
+  onGoHome: () => void;
+}
 
-  useEffect(() => {
-    const handleScroll = () => setScrolled(window.scrollY > 16)
-    handleScroll()
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
+const NAV_ITEMS: { id: SectionId; label: string }[] = [
+  { id: 'projects', label: 'ARCS' },
+  { id: 'arsenal', label: 'ARSENAL' },
+  { id: 'about', label: 'ABOUT' },
+  { id: 'contact', label: 'CONTACT' },
+];
 
-  useEffect(() => {
-    if (!open) return
-
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-
-    const handleResize = () => {
-      if (window.innerWidth >= 768) setOpen(false)
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('resize', handleResize)
-
-    return () => {
-      document.body.style.overflow = previousOverflow
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('resize', handleResize)
-    }
-  }, [open])
-
-  const surface = scrolled || open ? 'bg-black/70 backdrop-blur-md' : 'bg-transparent'
-
+export function Navbar({
+  activeSection,
+  is404,
+  theme,
+  berserkMode,
+  onNavigateSection,
+  onToggleTheme,
+  onToggleBerserk,
+  onOpenResume,
+  onGoHome,
+}: NavbarProps) {
   return (
-    <>
-      <header
-        className={`fixed inset-x-0 top-0 z-10 flex items-center justify-between px-5 py-4 transition-colors duration-300 sm:px-8 sm:py-5 ${surface}`}
+    <header className="site-navbar">
+      <a
+        href="#hero"
+        className="nav-brand hover-enlarge"
+        onClick={(e) => {
+          e.preventDefault();
+          onGoHome();
+        }}
       >
-        <a href="#top" className="flex items-center gap-3 text-white">
-          <span
-            className="text-[21px] tracking-tight sm:text-[26px]"
-            style={{ fontFamily: 'var(--font-heading)' }}
-          >
-            {BRAND}®
-          </span>
-          <span
-            aria-hidden="true"
-            className="select-none text-[25px] leading-none sm:text-[30px]"
-            style={{ letterSpacing: '-0.02em' }}
-          >
-            ✳︎
-          </span>
-        </a>
-
-        <nav
-          aria-label="Primary"
-          className="hidden items-center text-[23px] text-white md:flex"
+        <svg
+          width="16"
+          height="22"
+          viewBox="0 0 16 24"
+          fill="none"
+          aria-hidden="true"
         >
-          {NAV_LINKS.map((link, index) => (
-            <span key={link.label} className="flex items-center">
-              <a
-                href={link.href}
-                {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-                className="transition-opacity hover:opacity-60"
-              >
-                {link.label}
-              </a>
-              {index < NAV_LINKS.length - 1 ? (
-                <span className="whitespace-pre">, </span>
-              ) : null}
-            </span>
-          ))}
-        </nav>
+          <path
+            d="M8 1L13 7L8 12L3 7L8 1ZM8 12L13 17L8 23L3 17L8 12ZM8 1V23M3 7L13 17M13 7L3 17"
+            stroke="currentColor"
+            strokeWidth="1.4"
+          />
+        </svg>
+        <span className="nav-brand-name">{PROFILE.name}</span>
+        <span className="nav-brand-meta">VOL. 01 // DEV</span>
+      </a>
+
+      <nav className="nav-links" aria-label="Primary navigation">
+        {NAV_ITEMS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            className={`nav-link-btn nav-desktop-only hover-enlarge ${
+              !is404 && activeSection === item.id ? 'is-active' : ''
+            }`}
+            onClick={() => onNavigateSection(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          className="nav-icon-btn nav-desktop-only hover-enlarge"
+          onClick={onOpenResume}
+          title="View Resume"
+        >
+          <FileText size={13} />
+          <span>RESUME</span>
+        </button>
 
         <a
-          href="#contact"
-          className="hidden text-[23px] text-white underline underline-offset-2 transition-opacity hover:opacity-60 md:inline"
+          href={PROFILE.githubUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="nav-icon-btn nav-desktop-only hover-enlarge"
+          aria-label="GitHub profile"
         >
-          Get in touch
+          <Github size={13} />
+          <span>GITHUB</span>
         </a>
 
         <button
           type="button"
-          onClick={() => setOpen((current) => !current)}
-          aria-label={open ? 'Close menu' : 'Open menu'}
-          aria-expanded={open}
-          aria-controls="mobile-menu"
-          className="relative flex flex-col gap-[5px] md:hidden"
+          className={`nav-icon-btn hover-enlarge ${berserkMode ? 'is-berserk' : ''}`}
+          onClick={onToggleBerserk}
+          title="Toggle Berserk Mode panel"
+          aria-pressed={berserkMode}
         >
-          <span
-            className={`h-[2px] w-6 bg-white transition-transform duration-300 ${
-              open ? 'translate-y-[7px] rotate-45' : ''
-            }`}
-          />
-          <span
-            className={`h-[2px] w-6 bg-white transition-opacity duration-300 ${
-              open ? 'opacity-0' : 'opacity-100'
-            }`}
-          />
-          <span
-            className={`h-[2px] w-6 bg-white transition-transform duration-300 ${
-              open ? '-translate-y-[7px] -rotate-45' : ''
-            }`}
-          />
+          <Flame size={13} />
+          <span className="nav-desktop-only">
+            {berserkMode ? 'BERSERK ON' : 'BERSERK'}
+          </span>
         </button>
-      </header>
 
-      <div
-        id="mobile-menu"
-        className={`fixed inset-0 z-[9] flex flex-col items-start justify-center gap-8 bg-black/90 px-8 backdrop-blur-md transition-opacity duration-300 md:hidden ${
-          open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
-        }`}
-      >
-        {NAV_LINKS.map((link) => (
-          <a
-            key={link.label}
-            href={link.href}
-            {...(link.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-            onClick={() => setOpen(false)}
-            className="text-[32px] font-medium text-white transition-opacity hover:opacity-60"
-          >
-            {link.label}
-          </a>
-        ))}
-        <a
-          href="#contact"
-          onClick={() => setOpen(false)}
-          className="text-[32px] font-medium text-white underline underline-offset-2 transition-opacity hover:opacity-60"
+        <button
+          type="button"
+          className="nav-icon-btn hover-enlarge"
+          onClick={onToggleTheme}
+          title={theme === 'eclipse' ? 'Switch to Paper Light mode' : 'Switch to Eclipse Dark mode'}
+          aria-label="Toggle Paper or Eclipse theme"
         >
-          Get in touch
-        </a>
-      </div>
-    </>
-  )
+          {theme === 'eclipse' ? <Sun size={13} /> : <Moon size={13} />}
+          <span className="nav-desktop-only">
+            {theme === 'eclipse' ? 'PAPER' : 'ECLIPSE'}
+          </span>
+        </button>
+      </nav>
+    </header>
+  );
 }
