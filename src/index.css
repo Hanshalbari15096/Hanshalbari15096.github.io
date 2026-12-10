@@ -1723,8 +1723,10 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 }
 
 /* ---- Responsive: tablet (<= 1023px) -------------------------------- */
-/* Compacts the header before it can run off the right edge. Section links
-   stay as text; the icon buttons keep their icons and drop the word labels. */
+/* Anything narrower than the side-rail layout gets the compact header:
+   brand plus icon buttons only. The section links are the widest items in
+   the bar and caused it to run edge-to-edge (and off-screen on phones that
+   report a wide desktop-mode viewport), so they stay desktop-only. */
 @media (max-width: 1023px) {
   .nav-brand-meta {
     display: none;
@@ -1741,6 +1743,10 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 
   .nav-links {
     gap: 0.4rem;
+  }
+
+  .nav-link-btn {
+    display: none;
   }
 
   .nav-link-btn,
