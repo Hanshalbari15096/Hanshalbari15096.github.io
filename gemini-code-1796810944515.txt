@@ -1,0 +1,31 @@
++-----------------------------------------------------------------------+
+|  [NAVBAR: HANSHAL BARI]          ARCS   ARSENAL   ABOUT   CONTACT     |
++-----------------------------------------------------------------------+
+|                                                                       |
+|           [ FULL-BLEED HERO BANNER: IMAGE 6 (ECLIPSE) ]               |
+|             "HANSHAL BARI — AI & FULL-STACK ENGINEER"                 |
+|                [ View Arcs ↓ ]    [ Resume / GitHub ]                 |
+|                                                                       |
++----------------------------+------------------------------------------+
+|                            |  ## ARC 01 — PROJECTS                    |
+|   STICKY SIDE PANEL (40%)  |  +------------------------------------+  |
+|   (position: sticky)       |  | 01 / SOBERLY                       |  |
+|                            |  | Offline-first Flutter recovery app |  |
+|   +--------------------+   |  | [Flutter] [Drift] [Riverpod]       |  |
+|   |                    |   |  +------------------------------------+  |
+|   |   ACTIVE MANGA     |   |  +------------------------------------+  |
+|   |   PANEL            |   |  | 02 / IP-SAKTI                      |  |
+|   |   (Cross-fades on  |   |  | Multilingual RAG for Ayurveda IPR  |  |
+|   |    scroll:         |   |  | [Python] [ChromaDB] [Bhashini]     |  |
+|   |    Img 2 -> Img 4  |   |  +------------------------------------+  |
+|   |    -> Img 1)       |   |                                          |
+|   |                    |   |  ## THE ARSENAL — SKILLS & STACK         |
+|   +--------------------+   |  [Languages] [AI / RAG] [Systems]        |
+|                            |                                          |
+|   CHAPTER 01 / 04          |  ## THE STRUGGLER — ABOUT                |
+|   [● ○ ○ ○]                |  Short bio + engineering ideology...     |
+|                            |                                          |
+|   "He died doing what      |  ## THE BONFIRE — CONTACT & QUERY        |
+|    he wanted, no matter    |  [ Name ] [ Email ] [ Message ]          |
+|    what, right?"           |  [ Send Transmission ]  GitHub / LinkedIn|
++----------------------------+------------------------------------------+
