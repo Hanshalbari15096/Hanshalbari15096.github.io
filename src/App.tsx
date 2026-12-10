@@ -190,11 +190,14 @@ export function App() {
                   <img
                     src={CHAPTER_PANELS.projects.image}
                     alt={CHAPTER_PANELS.projects.mobileImageAlt}
+                    width={1820}
+                    height={1820}
                     loading="lazy"
                   />
                   <BloodOverlay
                     imageKey="projects"
                     active={true}
+                    fit="contain"
                     objectPosition={[0.5, 0.2]}
                   />
                 </div>

@@ -31,18 +31,11 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
         <div className="drawer-header">
           <div>
             <span className="arc-tag">DOSSIER // CURRICULUM VITAE</span>
-            <h2
-              id="resume-modal-title"
-              style={{
-                margin: '0.35rem 0 0',
-                fontFamily: 'var(--font-display)',
-                fontSize: '1.5rem',
-                letterSpacing: '0.05em',
-              }}
-            >
+            <h2 id="resume-modal-title" className="drawer-title">
               {PROFILE.name}
             </h2>
             <p
+              className="resume-contact-line"
               style={{
                 margin: '0.25rem 0 0',
                 fontFamily: 'var(--font-mono)',
@@ -89,15 +82,7 @@ export function ResumeModal({ open, onClose }: ResumeModalProps) {
                   padding: '0.85rem',
                 }}
               >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.72rem',
-                    color: 'var(--text-muted)',
-                  }}
-                >
+                <div className="resume-arc-row">
                   <span>{arc.title}</span>
                   <span>{arc.year}</span>
                 </div>

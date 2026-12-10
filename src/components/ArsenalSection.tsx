@@ -22,8 +22,19 @@ export function ArsenalSection({
   return (
     <section id="arsenal" className="manga-section" aria-labelledby="heading-arsenal">
       <div className="mobile-panel-crop">
-        <img src={panel.image} alt={panel.mobileImageAlt} loading="lazy" />
-        <BloodOverlay imageKey="arsenal" active={true} objectPosition={[0.5, 0.2]} />
+        <img
+          src={panel.image}
+          alt={panel.mobileImageAlt}
+          width={1720}
+          height={2592}
+          loading="lazy"
+        />
+        <BloodOverlay
+          imageKey="arsenal"
+          active={true}
+          fit="contain"
+          objectPosition={[0.5, 0.2]}
+        />
       </div>
 
       <div className="section-header-block">
@@ -36,26 +47,9 @@ export function ArsenalSection({
       </div>
 
       {/* Category Headers Row for 3-column bento clarity */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          gap: '0.75rem',
-          marginBottom: '0.55rem',
-        }}
-        className="nav-desktop-only"
-      >
+      <div className="arsenal-cat-headers nav-desktop-only">
         {CATEGORIES.map((cat) => (
-          <div
-            key={cat}
-            style={{
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.68rem',
-              letterSpacing: '0.1em',
-              color: 'var(--text-muted)',
-              textTransform: 'uppercase',
-            }}
-          >
+          <div key={cat} className="arsenal-cat-label">
             [ {cat} ]
           </div>
         ))}

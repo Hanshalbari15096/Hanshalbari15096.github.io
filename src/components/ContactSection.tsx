@@ -47,8 +47,19 @@ export function ContactSection({ onOpenResume }: ContactSectionProps) {
   return (
     <section id="contact" className="manga-section" aria-labelledby="heading-contact">
       <div className="mobile-panel-crop">
-        <img src={panel.image} alt={panel.mobileImageAlt} loading="lazy" />
-        <BloodOverlay imageKey="contact" active={true} objectPosition={[0.5, 0.2]} />
+        <img
+          src={panel.image}
+          alt={panel.mobileImageAlt}
+          width={1500}
+          height={1500}
+          loading="lazy"
+        />
+        <BloodOverlay
+          imageKey="contact"
+          active={true}
+          fit="contain"
+          objectPosition={[0.5, 0.2]}
+        />
       </div>
 
       <div className="section-header-block">

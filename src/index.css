@@ -581,7 +581,7 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 
 @media (max-width: 767px) {
   .hero-quote {
-    width: calc(100vw - 2rem);
+    width: 100%;
     gap: 0.9rem;
   }
 
@@ -1050,6 +1050,7 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 
 .arc-card-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -1165,9 +1166,26 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 }
 
 /* Arsenal 3-Column Bento Grid */
-.arsenal-bento {
+.arsenal-cat-headers {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.55rem;
+}
+
+.arsenal-cat-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.arsenal-bento {
+  display: grid;
+  /* auto-fit keeps three columns on a wide desktop but folds to two, then one,
+     before the cells get too narrow for the name + role row. */
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
   gap: 0.9rem;
 }
 
@@ -1183,6 +1201,7 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 
 .arsenal-cell-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
@@ -1561,6 +1580,38 @@ html[data-theme='eclipse'] .paper-grain-overlay {
   padding-bottom: 1rem;
 }
 
+/* Long words (emails, project titles) must wrap inside the drawer instead of
+   pushing the close buttons off-screen on a narrow phone. */
+.drawer-header > div:first-child {
+  min-width: 0;
+}
+
+.resume-contact-line {
+  overflow-wrap: anywhere;
+}
+
+.resume-arc-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.3rem 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.resume-arc-row > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.drawer-title {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  letter-spacing: 0.05em;
+  line-height: 1.15;
+}
+
 .drawer-close-btn {
   background: var(--surface-panel);
   border: 2px solid var(--border-ink);
@@ -1671,7 +1722,45 @@ html[data-theme='eclipse'] .paper-grain-overlay {
   }
 }
 
-/* Mobile Layout (< 1024px) */
+/* ---- Responsive: tablet (<= 1023px) -------------------------------- */
+/* Compacts the header before it can run off the right edge. Section links
+   stay as text; the icon buttons keep their icons and drop the word labels. */
+@media (max-width: 1023px) {
+  .nav-brand-meta {
+    display: none;
+  }
+
+  .nav-brand {
+    gap: 0.55rem;
+    padding: 0.32rem 0.62rem;
+  }
+
+  .nav-brand-name {
+    font-size: 0.86rem;
+  }
+
+  .nav-links {
+    gap: 0.4rem;
+  }
+
+  .nav-link-btn,
+  .nav-icon-btn {
+    padding: 0.38rem 0.56rem;
+    font-size: 0.68rem;
+  }
+
+  .nav-icon-btn {
+    min-width: 38px;
+    min-height: 38px;
+    justify-content: center;
+  }
+
+  .nav-icon-btn > span {
+    display: none;
+  }
+}
+
+/* ---- Responsive: stacked layout (<= 1023px) ------------------------- */
 @media (max-width: 1023px) {
   .manga-spread {
     grid-template-columns: 1fr;
@@ -1681,10 +1770,18 @@ html[data-theme='eclipse'] .paper-grain-overlay {
     display: none;
   }
 
+  .content-column {
+    padding: clamp(1.5rem, 3.5vw, 2.5rem) clamp(1.25rem, 3vw, 2.25rem);
+    gap: 2.5rem;
+  }
+
   .mobile-panel-crop {
     display: block;
     width: 100%;
-    height: 200px;
+    /* Centred so a tablet doesn't stretch square art to 700 px tall. */
+    max-width: 520px;
+    margin: 0 auto 1.15rem;
+    height: auto;
     border: 3px solid var(--border-ink);
     box-shadow: 6px 6px 0 var(--shadow-ink);
     background-color: #050505;
@@ -1695,7 +1792,7 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 
   .mobile-panel-crop img {
     width: 100%;
-    height: 100%;
+    height: auto;
     object-fit: cover;
     object-position: center 20%;
     filter: grayscale(100%) contrast(1.24) brightness(0.9);
@@ -1707,10 +1804,144 @@ html[data-theme='eclipse'] .paper-grain-overlay {
   }
 }
 
+/* ---- Responsive: phones (<= 767px) ---------------------------------- */
 @media (max-width: 767px) {
+  :root {
+    --nav-height: 60px;
+  }
+
+  .site-navbar {
+    padding: 0 0.85rem;
+  }
+
+  .nav-brand-name {
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+  }
+
+  .nav-brand svg {
+    width: 13px;
+    height: 18px;
+  }
+
   .nav-brand-meta,
   .nav-desktop-only {
     display: none;
+  }
+
+  .hero-content {
+    padding: 1.5rem 1.1rem 6.5rem;
+    gap: 1rem;
+  }
+
+  /* The Cinzel title is wider than most phones at the desktop size, so it
+     scales with the viewport instead of wrapping or being clipped. */
+  .hero-title {
+    font-size: clamp(1.8rem, 9.2vw, 2.9rem);
+    letter-spacing: 0.04em;
+  }
+
+  .hero-quote-en {
+    font-size: 0.92rem;
+    max-width: 22ch;
+    line-height: 1.42;
+  }
+
+  .hero-quote-jp {
+    font-size: 1.5rem;
+    letter-spacing: 0.08em;
+    max-height: 210px;
+  }
+
+  .hero-actions {
+    gap: 0.8rem;
+  }
+
+  .btn-ink-solid,
+  .btn-ink-outline {
+    padding: 0.78rem 1.15rem;
+    font-size: 0.75rem;
+  }
+
+  .hero-scroll-cue {
+    bottom: 3.6rem;
+    font-size: 0.64rem;
+    padding: 0.45rem 0.8rem;
+  }
+
+  .hero-quote {
+    width: 100%;
+    gap: 0.9rem;
+  }
+
+  .content-column {
+    padding: 1.35rem 1rem 3rem;
+    gap: 2rem;
+  }
+
+  .section-header-block {
+    margin-bottom: 1.35rem;
+  }
+
+  .section-subline {
+    font-size: 0.67rem;
+  }
+
+  .arc-card {
+    padding: 1.1rem 1.05rem;
+  }
+
+  .arc-title {
+    font-size: 1.1rem;
+  }
+
+  .arc-top-right {
+    padding-right: 0.9rem;
+    gap: 0.45rem;
+  }
+
+  .arc-card-top {
+    gap: 0.5rem;
+  }
+
+  .arc-tag {
+    font-size: 0.64rem;
+    padding: 0.16rem 0.42rem;
+  }
+
+  .about-card,
+  .contact-panel,
+  .timeline-block {
+    padding: 1.25rem;
+  }
+
+  .timeline-list {
+    padding-left: 1.15rem;
+  }
+
+  .timeline-node {
+    left: -1.7rem;
+  }
+
+  .timeline-easter-hint {
+    white-space: normal;
+  }
+
+  .halftone-label {
+    font-size: 0.95rem;
+    padding: 0.2rem 0.7rem;
+  }
+
+  .halftone-band {
+    height: 10px;
+  }
+
+  .drawer-panel {
+    padding: 1.15rem;
+  }
+
+  .drawer-title {
+    font-size: 1.2rem;
   }
 
   .arsenal-bento,
@@ -1722,6 +1953,17 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 
   .hover-enlarge-card:hover {
     transform: translate(-2px, -2px) scale(1.015);
+  }
+}
+
+/* Touch devices: hover styles can stick after a tap, so keep elements in
+   place and let :active supply the press feedback instead. */
+@media (hover: none) {
+  .hover-enlarge:hover,
+  .hover-enlarge:focus-visible,
+  .hover-enlarge-card:hover,
+  .hover-enlarge-cell:hover {
+    transform: none;
   }
 }
 

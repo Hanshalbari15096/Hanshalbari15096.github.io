@@ -31,15 +31,7 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
         <div className="drawer-header">
           <div>
             <span className="arc-tag">{project.arcNumber} · {project.year}</span>
-            <h2
-              id="drawer-project-title"
-              style={{
-                margin: '0.35rem 0 0',
-                fontFamily: 'var(--font-display)',
-                fontSize: '1.5rem',
-                letterSpacing: '0.04em',
-              }}
-            >
+            <h2 id="drawer-project-title" className="drawer-title">
               {project.title}
             </h2>
           </div>
@@ -144,7 +136,15 @@ export function ProjectDrawer({ project, onClose }: ProjectDrawerProps) {
           ))}
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', marginTop: 'auto', paddingTop: '1rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            marginTop: 'auto',
+            paddingTop: '1rem',
+          }}
+        >
           <a
             href={project.githubUrl}
             target="_blank"

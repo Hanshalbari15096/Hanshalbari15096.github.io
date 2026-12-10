@@ -15,8 +15,19 @@ export function AboutSection({
   return (
     <section id="about" className="manga-section" aria-labelledby="heading-about">
       <div className="mobile-panel-crop">
-        <img src={panel.image} alt={panel.mobileImageAlt} loading="lazy" />
-        <BloodOverlay imageKey="about" active={true} objectPosition={[0.5, 0.2]} />
+        <img
+          src={panel.image}
+          alt={panel.mobileImageAlt}
+          width={1810}
+          height={2095}
+          loading="lazy"
+        />
+        <BloodOverlay
+          imageKey="about"
+          active={true}
+          fit="contain"
+          objectPosition={[0.5, 0.2]}
+        />
       </div>
 
       <div className="section-header-block">
