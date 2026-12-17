@@ -326,11 +326,12 @@ html[data-theme='eclipse'] .paper-grain-overlay {
 /* Pulsing eclipse corona — positioned over the black disk by HeroPrologue */
 .eclipse-glow {
   position: absolute;
-  left: var(--eclipse-x, 50%);
-  top: var(--eclipse-y, 12%);
+  /* Vars carry the glow's top-left corner (JS subtracts half the size);
+     fallbacks approximate the same centering before JS runs. */
+  left: var(--eclipse-x, calc(50% - 19vw));
+  top: var(--eclipse-y, calc(12% - 19vw));
   width: var(--eclipse-size, 38vw);
   aspect-ratio: 1;
-  transform: translate(-50%, -50%);
   border-radius: 50%;
   pointer-events: none;
   z-index: 1;
@@ -376,11 +377,11 @@ html[data-theme='eclipse'] .paper-grain-overlay {
   0%,
   100% {
     opacity: 0.64;
-    transform: translate(-50%, -50%) scale(0.972);
+    transform: scale(0.972);
   }
   50% {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1.045);
+    transform: scale(1.045);
   }
 }
 

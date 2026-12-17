@@ -18,8 +18,10 @@ export function HeroPrologue({
 
   // Place the eclipse corona exactly over the black disk in the artwork.
   // Measured from the rendered <img> box + its computed object-position
-  // (not the section box) so the corona tracks the disk through any
-  // resize, rotation, mobile chrome show/hide, or font/layout shift.
+  // (not the section box), re-measured every frame while the hero is on
+  // screen. The vars carry the glow's TOP-LEFT corner in px, so centering
+  // never depends on percentage transforms resolving against a stale box
+  // (which misplaced the corona on real Android browsers).
   useEffect(() => {
     const section = sectionRef.current;
     const img = section?.querySelector<HTMLImageElement>('.hero-bg-img');
@@ -32,6 +34,7 @@ export function HeroPrologue({
     const R = 0.0558;
     const CORONA = 3.3;
 
+    let lastKey = '';
     const place = () => {
       const sRect = section.getBoundingClientRect();
       const iRect = img.getBoundingClientRect();
@@ -54,23 +57,45 @@ export function HeroPrologue({
       const drawX = iRect.x + (iRect.width - renderedW) * px;
       const drawY = iRect.y + (iRect.height - renderedH) * py;
 
-      section.style.setProperty('--eclipse-x', `${drawX - sRect.x + CX * renderedW}px`);
-      section.style.setProperty('--eclipse-y', `${drawY - sRect.y + CY * renderedH}px`);
-      section.style.setProperty('--eclipse-size', `${R * 2 * CORONA * renderedW}px`);
+      const size = R * 2 * CORONA * renderedW;
+      const left = drawX - sRect.x + CX * renderedW - size / 2;
+      const top = drawY - sRect.y + CY * renderedH - size / 2;
+      const key = `${left.toFixed(1)}|${top.toFixed(1)}|${size.toFixed(1)}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      section.style.setProperty('--eclipse-x', `${left}px`);
+      section.style.setProperty('--eclipse-y', `${top}px`);
+      section.style.setProperty('--eclipse-size', `${size}px`);
     };
 
     place();
-    const resizeObserver = new ResizeObserver(place);
-    resizeObserver.observe(section);
-    resizeObserver.observe(img);
-    window.addEventListener('resize', place);
-    window.visualViewport?.addEventListener('resize', place);
     img.addEventListener('load', place);
     document.fonts?.ready.then(place).catch(() => undefined);
+
+    // Re-measure per frame while visible: covers resize, rotation, mobile
+    // chrome show/hide, font swaps and any late layout settling, with no
+    // reliance on individual resize events firing.
+    let raf = 0;
+    const loop = () => {
+      place();
+      raf = requestAnimationFrame(loop);
+    };
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          if (!raf) raf = requestAnimationFrame(loop);
+        } else {
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      },
+      { threshold: 0 }
+    );
+    io.observe(section);
+
     return () => {
-      resizeObserver.disconnect();
-      window.removeEventListener('resize', place);
-      window.visualViewport?.removeEventListener('resize', place);
+      cancelAnimationFrame(raf);
+      io.disconnect();
       img.removeEventListener('load', place);
     };
   }, []);
