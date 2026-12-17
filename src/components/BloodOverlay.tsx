@@ -224,7 +224,7 @@ export function BloodOverlay({
         // point across the hair crown in the first ~1.1s after landing.
         const burstT = easeOutCubic(clamp01(soakElapsed / 1.1));
         if (burstT > 0.004) {
-          const burstR = renderedW * 0.085 * burstT;
+          const burstR = renderedW * 0.1 * burstT;
           const bSegs = 56;
           maskCtx.beginPath();
           for (let i = 0; i <= bSegs; i++) {
@@ -357,16 +357,9 @@ export function BloodOverlay({
 
     const intersectionObserver = new IntersectionObserver(
       ([entry]) => {
-        const wasInView = inView;
         inView = entry?.isIntersecting ?? true;
-        inView = entry?.isIntersecting ?? true;
-        if (inView && !wasInView && activeRef.current) {
-          startTimeRef.current = performance.now();
-          // Drop the previous finished frame so re-entry never flashes the
-          // fully-revealed blood before the beam replays.
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-        }
+        // No replay on re-entry: the settled, fully-soaked frame persists,
+        // so scrolling back to a panel never shows a clean face again.
         startIfActive();
       },
       { threshold: 0.05 }
