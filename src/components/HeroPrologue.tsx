@@ -17,14 +17,14 @@ export function HeroPrologue({
   const sectionRef = useRef<HTMLElement | null>(null);
 
   // Place the eclipse corona exactly over the black disk in the artwork.
-  // The image is object-fit: cover / object-position: center 42%, so the same
-  // cover math is mirrored here and re-run whenever the hero is resized.
+  // Measured from the rendered <img> box + its computed object-position
+  // (not the section box) so the corona tracks the disk through any
+  // resize, rotation, mobile chrome show/hide, or font/layout shift.
   useEffect(() => {
     const section = sectionRef.current;
-    if (!section) return;
+    const img = section?.querySelector<HTMLImageElement>('.hero-bg-img');
+    if (!section || !img) return;
 
-    const IMG_W = 2400;
-    const IMG_H = 1350;
     // Measured from hero-eclipse.webp: disk centre and radius (fractions of
     // the image) and the corona diameter relative to that disk.
     const CX = 0.498;
@@ -33,23 +33,46 @@ export function HeroPrologue({
     const CORONA = 3.3;
 
     const place = () => {
-      const rect = section.getBoundingClientRect();
-      if (rect.width < 4 || rect.height < 4) return;
-      const scale = Math.max(rect.width / IMG_W, rect.height / IMG_H);
-      const renderedW = IMG_W * scale;
-      const renderedH = IMG_H * scale;
-      const drawX = (rect.width - renderedW) * 0.5;
-      const drawY = (rect.height - renderedH) * 0.42;
+      const sRect = section.getBoundingClientRect();
+      const iRect = img.getBoundingClientRect();
+      if (sRect.width < 4 || iRect.width < 4 || iRect.height < 4) return;
 
-      section.style.setProperty('--eclipse-x', `${drawX + CX * renderedW}px`);
-      section.style.setProperty('--eclipse-y', `${drawY + CY * renderedH}px`);
+      const natW = img.naturalWidth || 2400;
+      const natH = img.naturalHeight || 1350;
+      const pos = getComputedStyle(img).objectPosition.split(/\s+/);
+      const parsePos = (v: string | undefined, fallback: number) => {
+        if (!v || v === 'center') return 0.5;
+        const n = parseFloat(v);
+        return Number.isFinite(n) && v.includes('%') ? n / 100 : fallback;
+      };
+      const px = parsePos(pos[0], 0.5);
+      const py = parsePos(pos[1], 0.42);
+
+      const scale = Math.max(iRect.width / natW, iRect.height / natH);
+      const renderedW = natW * scale;
+      const renderedH = natH * scale;
+      const drawX = iRect.x + (iRect.width - renderedW) * px;
+      const drawY = iRect.y + (iRect.height - renderedH) * py;
+
+      section.style.setProperty('--eclipse-x', `${drawX - sRect.x + CX * renderedW}px`);
+      section.style.setProperty('--eclipse-y', `${drawY - sRect.y + CY * renderedH}px`);
       section.style.setProperty('--eclipse-size', `${R * 2 * CORONA * renderedW}px`);
     };
 
     place();
     const resizeObserver = new ResizeObserver(place);
     resizeObserver.observe(section);
-    return () => resizeObserver.disconnect();
+    resizeObserver.observe(img);
+    window.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('resize', place);
+    img.addEventListener('load', place);
+    document.fonts?.ready.then(place).catch(() => undefined);
+    return () => {
+      resizeObserver.disconnect();
+      window.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('resize', place);
+      img.removeEventListener('load', place);
+    };
   }, []);
 
   return (

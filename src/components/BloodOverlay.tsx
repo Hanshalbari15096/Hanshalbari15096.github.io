@@ -302,7 +302,10 @@ export function BloodOverlay({
         glowCtx.fillRect(0, beamEnd - tipFade, beamW, tipFade + 2);
         glowCtx.globalCompositeOperation = 'source-over';
 
-        ctx.drawImage(glowCanvas, impactX - beamHalf, 0, beamW, ch);
+        // glowCanvas backing is already beamW*dpr x ch*dpr and ctx still has
+        // the identity transform from step 4, so blit at device-pixel size.
+        // (CSS-pixel dest coords here shifted the beam by 1/dpr on phones.)
+        ctx.drawImage(glowCanvas, (impactX - beamHalf) * dpr, 0);
       }
 
       rafId = requestAnimationFrame(drawFrame);
