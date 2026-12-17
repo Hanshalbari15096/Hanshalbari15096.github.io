@@ -12,6 +12,7 @@ interface BloodOverlayProps {
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const easeInOutCubic = (t: number) =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 
 const BLOOD_IMAGE_CACHE = new Map<string, HTMLImageElement>();
 
@@ -132,17 +133,17 @@ export function BloodOverlay({
       const topY = drawY;
       const bottomY = drawY + renderedH;
 
-      // Phase 1: Vertical beam drops from top frame to crown impact (0.0s -> 0.42s)
-      const beamT = easeInOutCubic(clamp01(elapsed / 0.42));
+      // Step 1 (0 -> 0.65s): liquid beam falls from the top frame to the crown.
+      const beamDur = 0.65;
+      const beamT = easeInOutCubic(clamp01(elapsed / beamDur));
       const beamTipY = topY + (impactY - topY) * beamT;
 
-      // Phase 2: blood floods downward from the crown over the body in one
-      // uniform front, starting the instant the beam lands (0.42s -> 5.42s).
-      // 0.25x speed at a near-constant pace: mostly linear so the front is
-      // always moving (no freeze on the crown), with a touch of easing so it
-      // settles softly into the lower body.
-      const flowRaw = clamp01((elapsed - 0.42) / 5);
-      const flowT = 0.85 * flowRaw + 0.15 * easeInOutCubic(flowRaw);
+      // Steps 2-4: soak begins the instant the beam lands. The crown burst is
+      // fast; the elliptical soak front then spreads through hair and across
+      // the face at a near-constant pace (0.65s -> 5.45s).
+      const soakElapsed = Math.max(0, elapsed - beamDur);
+      const soakRaw = clamp01(soakElapsed / 4.8);
+      const soakT = 0.85 * soakRaw + 0.15 * easeInOutCubic(soakRaw);
 
       // 1. Render the crisp 2D blood artwork into layerCanvas
       layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -202,49 +203,69 @@ export function BloodOverlay({
       }
       layerCtx.restore();
 
-      // 3. Build 2D downward-flowing liquid reveal mask (from head to below)
-      const flowSpan = bottomY - impactY + renderedH * 0.16;
-      // Start exactly where the beam strip ends so the front is exposed and
-      // moving from the first flood frame.
-      const frontY = impactY + 8 + flowSpan * flowT;
-      if (flowRaw < 1) {
+      // 3. Reveal mask, staged like liquid soak: beam strip (step 1) ->
+      // crown burst (step 2) -> elliptical soak with drip tongues spreading
+      // through hair, then across the face (steps 3-4).
+      const soakSpan = bottomY - impactY + renderedH * 0.16;
+      if (soakRaw < 1) {
         maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
         maskCtx.clearRect(0, 0, cw, ch);
         maskCtx.fillStyle = '#ffffff';
+        const seed = spec.conduit.x * 1000 + spec.conduit.impactY * 57;
 
-        // Reveal the falling vertical beam strip
+        // Step 1: falling vertical beam strip
         const beamHalfW = Math.max(18, renderedW * 0.035);
         maskCtx.fillRect(impactX - beamHalfW, topY - 4, beamHalfW * 2, Math.max(0, beamTipY - topY + 8));
 
-        // Reveal the 2D blood in one even flood: a single horizontal front
-        // sweeps straight down from the crown, identical across the full
-        // width, so the body is covered at the same moment left to right.
-        if (flowT > 0.002) {
-          const segs = 96;
-          // Tiny symmetric ripple: just enough to read as liquid, never
-          // lopsided, and it fades to zero by the time the front lands.
-          const amp = renderedH * 0.012 * Math.sin(Math.min(1, flowT * 1.4) * Math.PI);
+        maskCtx.save();
+        maskCtx.filter = `blur(${Math.max(3, Math.round(renderedH * 0.006))}px)`;
 
-          maskCtx.save();
-          maskCtx.filter = `blur(${Math.max(3, Math.round(renderedH * 0.006))}px)`;
+        // Step 2: crown burst — a spiky blob soaking outward from the impact
+        // point across the hair crown in the first ~1.1s after landing.
+        const burstT = easeOutCubic(clamp01(soakElapsed / 1.1));
+        if (burstT > 0.004) {
+          const burstR = renderedW * 0.085 * burstT;
+          const bSegs = 56;
           maskCtx.beginPath();
-          maskCtx.moveTo(drawX - 10, topY - 10);
-          maskCtx.lineTo(drawX + renderedW + 10, topY - 10);
-
-          for (let i = segs; i >= 0; i--) {
-            const u = i / segs;
-            const px = drawX + u * renderedW;
-            // Mirrored around the conduit so both sides advance together
-            const dr = Math.abs(u - spec.conduit.x) / 0.5;
-            const ripple =
-              Math.sin(dr * Math.PI * 6) * 0.6 +
-              Math.sin(dr * Math.PI * 13 - elapsed * 1.1) * 0.4;
-            maskCtx.lineTo(px, Math.max(topY, frontY + ripple * amp));
+          for (let i = 0; i <= bSegs; i++) {
+            const th = (i / bSegs) * Math.PI * 2;
+            const rr =
+              burstR *
+              (0.82 + 0.26 * Math.sin(th * 7 + seed) + 0.13 * Math.sin(th * 13 + seed * 1.7));
+            const px = impactX + Math.cos(th) * rr;
+            const py = impactY + Math.sin(th) * rr * 0.82;
+            if (i === 0) maskCtx.moveTo(px, py);
+            else maskCtx.lineTo(px, py);
           }
           maskCtx.closePath();
           maskCtx.fill();
-          maskCtx.restore();
         }
+
+        // Steps 3-4: elliptical soak front spreading downward from the crown.
+        // Narrower than tall (rx = 0.62*ry) so hair soaks before shoulders;
+        // drip tongues lead the front downward through hair strands, then
+        // across forehead, eyes, cheeks and chin.
+        if (soakT > 0.004) {
+          const ry = soakSpan * soakT;
+          const rx = ry * 0.62;
+          const segs = 96;
+          maskCtx.beginPath();
+          for (let i = 0; i <= segs; i++) {
+            const th = (i / segs) * Math.PI * 2;
+            const down = Math.max(0, Math.sin(th));
+            const mod =
+              1 + 0.15 * Math.sin(th * 9 + seed) + 0.07 * Math.sin(th * 17 - seed);
+            const tongue =
+              1 + 0.3 * Math.pow(0.5 + 0.5 * Math.sin(th * 5 + seed * 2.3), 6) * down;
+            const px = impactX + Math.cos(th) * rx * mod;
+            const py = impactY + Math.sin(th) * ry * mod * (down > 0 ? tongue : 1);
+            if (i === 0) maskCtx.moveTo(px, py);
+            else maskCtx.lineTo(px, py);
+          }
+          maskCtx.closePath();
+          maskCtx.fill();
+        }
+        maskCtx.restore();
 
         // Apply 2D reveal mask to layerCanvas
         layerCtx.save();
