@@ -25,7 +25,7 @@ export const BLOOD_CONFIGS: Record<BloodImageKey, BloodSceneConfig> = {
   hero: {
     naturalWidth: 2400,
     naturalHeight: 1350,
-    conduit: { x: 0.497, impactY: 0.495 },
+    conduit: { x: 0.498, impactY: 0.562 },
   },
   projects: {
     naturalWidth: 1820,

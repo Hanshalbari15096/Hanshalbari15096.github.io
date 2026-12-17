@@ -13,6 +13,227 @@ const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const easeInOutCubic = (t: number) =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
+const smoothstep = (edge0: number, edge1: number, x: number) => {
+  const t = clamp01((x - edge0) / Math.max(1e-5, edge1 - edge0));
+  return t * t * (3 - 2 * t);
+};
+
+// Deterministic pseudo-random generator for Hero's 4-stage organic splashes, hair tendrils & rivulets
+function seededRand(seed: number) {
+  let s = Math.floor(seed * 2147483647) || 1337;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+interface SplashDrop {
+  angle: number;
+  speed: number;
+  radius: number;
+  delay: number;
+  life: number;
+}
+
+interface HairTendril {
+  nx: number;
+  delay: number;
+  speed: number;
+  width: number;
+  wobbleFreq: number;
+  wobblePhase: number;
+}
+
+interface FaceRivulet {
+  nx: number;
+  delay: number;
+  speed: number;
+  width: number;
+  wobbleAmp: number;
+  wobbleFreq: number;
+  wobblePhase: number;
+}
+
+function buildHeroParticles(seedVal: number) {
+  const rnd = seededRand(seedVal);
+
+  const splashes: SplashDrop[] = [];
+  for (let i = 0; i < 18; i++) {
+    const angle = -Math.PI * (0.1 + 0.8 * rnd());
+    splashes.push({
+      angle,
+      speed: 0.45 + rnd() * 0.95,
+      radius: 1.6 + rnd() * 2.8,
+      delay: rnd() * 0.18,
+      life: 0.55 + rnd() * 0.45,
+    });
+  }
+
+  const hairTendrils: HairTendril[] = [];
+  for (let i = 0; i < 18; i++) {
+    const base = (i / 17) * 2 - 1;
+    const nx = Math.max(-1, Math.min(1, base + (rnd() - 0.5) * 0.11));
+    hairTendrils.push({
+      nx,
+      delay: Math.abs(nx) * 0.42 + rnd() * 0.22,
+      speed: 0.72 + rnd() * 0.45,
+      width: 0.1 + rnd() * 0.08,
+      wobbleFreq: 3.5 + rnd() * 3.5,
+      wobblePhase: rnd() * Math.PI * 2,
+    });
+  }
+
+  const faceRivulets: FaceRivulet[] = [];
+  for (let i = 0; i < 16; i++) {
+    const base = (i / 15) * 2 - 1;
+    const nx = Math.max(-1, Math.min(1, base + (rnd() - 0.5) * 0.1));
+    faceRivulets.push({
+      nx,
+      delay: Math.abs(nx) * 0.35 + rnd() * 0.42,
+      speed: 0.65 + rnd() * 0.55,
+      width: 0.075 + rnd() * 0.065,
+      wobbleAmp: 0.008 + rnd() * 0.012,
+      wobbleFreq: 4 + rnd() * 4,
+      wobblePhase: rnd() * Math.PI * 2,
+    });
+  }
+
+  return { splashes, hairTendrils, faceRivulets };
+}
+
+function paintSoftEllipse(
+  mCtx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  innerStop = 0.68,
+  alpha = 1
+) {
+  if (rx <= 0.5 || ry <= 0.5 || alpha <= 0.005) return;
+  mCtx.save();
+  mCtx.translate(cx, cy);
+  mCtx.scale(rx, ry);
+  const g = mCtx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+  g.addColorStop(Math.min(0.95, Math.max(0.1, innerStop)), `rgba(255,255,255,${alpha})`);
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  mCtx.fillStyle = g;
+  mCtx.beginPath();
+  mCtx.arc(0, 0, 1, 0, Math.PI * 2);
+  mCtx.fill();
+  mCtx.restore();
+}
+
+function drawViscousBloodStream(
+  ctx: CanvasRenderingContext2D,
+  impactX: number,
+  topY: number,
+  streamEndY: number,
+  impactY: number,
+  baseHalfW: number,
+  elapsed: number,
+  isFalling: boolean
+) {
+  const len = streamEndY - topY;
+  if (len <= 2) return;
+
+  const steps = Math.max(18, Math.min(56, Math.round(len / 12)));
+  const leftPts: Array<[number, number]> = [];
+  const rightPts: Array<[number, number]> = [];
+
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const y = topY + f * len;
+
+    const entryFlare = Math.exp(-f * 5.5) * 0.42;
+    const impactFlare = isFalling
+      ? Math.exp(-Math.pow((1 - f) * 7.5, 2)) * 0.55
+      : Math.exp(-Math.pow((1 - f) * 6.5, 2)) * 0.72;
+
+    const wave1 = Math.sin(f * 11 - elapsed * 6.2) * 0.14;
+    const wave2 = Math.sin(f * 21 - elapsed * 10.5 + 1.4) * 0.07;
+    const sway = Math.sin(f * 6.5 - elapsed * 3.8) * baseHalfW * 0.18;
+
+    const halfW = Math.max(
+      1.6,
+      baseHalfW * (0.86 + entryFlare + impactFlare + wave1 + wave2)
+    );
+    leftPts.push([impactX + sway - halfW, y]);
+    rightPts.push([impactX + sway + halfW, y]);
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(leftPts[0][0], leftPts[0][1]);
+  for (let i = 1; i < leftPts.length; i++) {
+    ctx.lineTo(leftPts[i][0], leftPts[i][1]);
+  }
+  const tipX = (leftPts[steps][0] + rightPts[steps][0]) * 0.5;
+  const tipR = Math.max(2, (rightPts[steps][0] - leftPts[steps][0]) * 0.5);
+  ctx.quadraticCurveTo(
+    tipX,
+    streamEndY + tipR * (isFalling ? 1.35 : 0.7),
+    rightPts[steps][0],
+    rightPts[steps][1]
+  );
+  for (let i = steps - 1; i >= 0; i--) {
+    ctx.lineTo(rightPts[i][0], rightPts[i][1]);
+  }
+  ctx.closePath();
+
+  const bodyGrad = ctx.createLinearGradient(
+    impactX - baseHalfW * 1.45,
+    0,
+    impactX + baseHalfW * 1.45,
+    0
+  );
+  bodyGrad.addColorStop(0, 'rgba(42, 2, 2, 0.94)');
+  bodyGrad.addColorStop(0.22, 'rgba(128, 7, 7, 0.98)');
+  bodyGrad.addColorStop(0.46, 'rgba(186, 16, 14, 1)');
+  bodyGrad.addColorStop(0.68, 'rgba(148, 9, 9, 0.98)');
+  bodyGrad.addColorStop(1, 'rgba(46, 3, 3, 0.94)');
+  ctx.fillStyle = bodyGrad;
+  ctx.fill();
+
+  ctx.clip();
+
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const f = i / steps;
+    const y = topY + f * len;
+    const lx = leftPts[i][0];
+    const rx = rightPts[i][0];
+    const hx = lx + (rx - lx) * 0.34;
+    if (i === 0) ctx.moveTo(hx, y);
+    else ctx.lineTo(hx, y);
+  }
+  ctx.strokeStyle = 'rgba(255, 224, 218, 0.52)';
+  ctx.lineWidth = Math.max(1.1, baseHalfW * 0.24);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+
+  for (let k = 0; k < 2; k++) {
+    const phase = (elapsed * 0.85 + k * 0.5) % 1;
+    const gy = topY + phase * Math.max(1, impactY - topY);
+    const gr = Math.max(10, baseHalfW * 3.8);
+    const gg = ctx.createRadialGradient(
+      impactX - baseHalfW * 0.2,
+      gy,
+      0,
+      impactX - baseHalfW * 0.2,
+      gy,
+      gr
+    );
+    gg.addColorStop(0, 'rgba(255, 240, 236, 0.65)');
+    gg.addColorStop(0.45, 'rgba(255, 95, 80, 0.22)');
+    gg.addColorStop(1, 'rgba(180, 12, 12, 0)');
+    ctx.fillStyle = gg;
+    ctx.fillRect(impactX - baseHalfW * 2, gy - gr, baseHalfW * 4, gr * 2);
+  }
+
+  ctx.restore();
+}
 
 const BLOOD_IMAGE_CACHE = new Map<string, HTMLImageElement>();
 
@@ -45,12 +266,16 @@ export function BloodOverlay({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const activeRef = useRef(active);
   const startTimeRef = useRef<number>(performance.now());
+  const wakeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const prev = activeRef.current;
     activeRef.current = active;
     if (active && !prev) {
       startTimeRef.current = performance.now();
+    }
+    if (active) {
+      wakeRef.current?.();
     }
   }, [active]);
 
@@ -66,17 +291,17 @@ export function BloodOverlay({
     const maskCtx = maskCanvas.getContext('2d');
     const layerCanvas = document.createElement('canvas');
     const layerCtx = layerCanvas.getContext('2d');
-    const glowCanvas = document.createElement('canvas');
-    const glowCtx = glowCanvas.getContext('2d');
-    if (!maskCtx || !layerCtx || !glowCtx) return;
+    if (!maskCtx || !layerCtx) return;
 
     const spec = BLOOD_CONFIGS[imageKey];
-    // Only the hero punches the artwork's grey halo out of the conduit and
-    // redraws the channel: its beam crosses the lit eclipse and the title,
-    // where that halo reads as a dull stripe. Every other scene keeps its
-    // painted beam exactly as the artwork has it — a second line drawn there
-    // showed two falling streams in the same image.
-    const cleanBeam = imageKey === 'hero';
+    const isHero = imageKey === 'hero';
+    const heroParticles = isHero
+      ? buildHeroParticles(spec.conduit.x * 913.7 + spec.conduit.impactY * 317.3 + 24)
+      : null;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
     let bloodImg: HTMLImageElement | null = null;
     let disposed = false;
     let rafId = 0;
@@ -133,49 +358,242 @@ export function BloodOverlay({
       const topY = drawY;
       const bottomY = drawY + renderedH;
 
-      // Step 1 (0 -> 0.65s): liquid beam falls from the top frame to the crown.
+      // =====================================================================
+      // HERO ONLY: New 4-stage viscous blood pouring engine
+      // =====================================================================
+      if (isHero && heroParticles) {
+        const t = reducedMotion ? 10 : elapsed;
+        const heroTopY = Math.min(0, drawY);
+        const crownR = Math.max(24, renderedW * 0.082);
+        const hairDepth = Math.max(28, renderedH * 0.145);
+        const streamHalfW = Math.max(2.6, renderedW * 0.0058);
+
+        const beamT = Math.pow(clamp01(t / 0.72), 1.65);
+        const beamTipY = heroTopY + (impactY - heroTopY) * beamT;
+        const afterHit = Math.max(0, t - 0.68);
+        const crownT = easeOutCubic(clamp01(afterHit / 1.1));
+        const hairT = smoothstep(0.62, 2.45, afterHit);
+        const faceT = smoothstep(1.62, 4.45, afterHit);
+        const fullySettled = t >= 5.35;
+
+        layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        layerCtx.clearRect(0, 0, cw, ch);
+        layerCtx.globalCompositeOperation = 'source-over';
+        layerCtx.drawImage(bloodImg, drawX, drawY, renderedW, renderedH);
+
+        // Localized organic wet specular sheen clipped inside blood alpha
+        if (!reducedMotion) {
+          layerCtx.save();
+          layerCtx.globalCompositeOperation = 'source-atop';
+          for (let g = 0; g < 3; g++) {
+            const cycle = (t * (0.22 + g * 0.05) + g * 0.37) % 1;
+            const gx = impactX + (g - 1) * crownR * 0.72;
+            const gy = impactY + cycle * Math.max(60, bottomY - impactY);
+            const gr = Math.max(24, crownR * 0.55);
+            const sheen = layerCtx.createRadialGradient(gx, gy, 0, gx, gy, gr);
+            sheen.addColorStop(0, 'rgba(255, 220, 215, 0.16)');
+            sheen.addColorStop(0.5, 'rgba(255, 110, 100, 0.06)');
+            sheen.addColorStop(1, 'rgba(255, 80, 80, 0)');
+            layerCtx.fillStyle = sheen;
+            layerCtx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+          }
+          layerCtx.restore();
+        }
+
+        if (!fullySettled) {
+          maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          maskCtx.clearRect(0, 0, cw, ch);
+
+          // Step 2: Crown soak (horizontal-first across hair spikes)
+          if (crownT > 0.004) {
+            const rx = crownR * (0.32 + 1.05 * crownT);
+            const ry = crownR * (0.24 + 0.56 * crownT);
+            paintSoftEllipse(maskCtx, impactX, impactY + ry * 0.15, rx, ry, 0.62);
+            for (let i = 0; i < 6; i++) {
+              const side = i % 2 === 0 ? -1 : 1;
+              const spread = (Math.floor(i / 2) + 1) / 3;
+              paintSoftEllipse(
+                maskCtx,
+                impactX + side * rx * (0.45 + 0.45 * spread),
+                impactY + ry * (0.1 + 0.35 * spread),
+                crownR * 0.34 * crownT,
+                crownR * 0.28 * crownT,
+                0.5
+              );
+            }
+          }
+
+          // Step 3: Spreading through hair via 18 staggered capillary tendrils
+          if (hairT > 0.004) {
+            paintSoftEllipse(
+              maskCtx,
+              impactX,
+              impactY + hairDepth * 0.52 * hairT,
+              crownR * (1.15 + 0.65 * hairT),
+              hairDepth * (0.55 + 0.65 * hairT),
+              0.58
+            );
+            for (const tr of heroParticles.hairTendrils) {
+              const localT = clamp01((hairT * 1.38 - tr.delay) * tr.speed);
+              if (localT <= 0.005) continue;
+              const reach = easeOutCubic(localT);
+              const tx =
+                impactX +
+                tr.nx * crownR * 1.48 +
+                Math.sin(reach * tr.wobbleFreq + tr.wobblePhase) * crownR * 0.06;
+              const ty = impactY + reach * hairDepth * 1.28;
+              const rw = Math.max(8, crownR * tr.width * (0.7 + 0.5 * reach));
+              paintSoftEllipse(
+                maskCtx,
+                tx,
+                impactY + (ty - impactY) * 0.55,
+                rw * 0.85,
+                Math.max(rw, (ty - impactY) * 0.62),
+                0.55
+              );
+              paintSoftEllipse(maskCtx, tx, ty, rw * 0.95, rw * 1.25, 0.52);
+            }
+          }
+
+          // Step 4: Spreading across face via 16 gravity-driven rivulets
+          if (faceT > 0.004) {
+            const faceStartY = impactY + hairDepth * 0.72;
+            const totalDrop = Math.max(60, bottomY - faceStartY + renderedH * 0.12);
+            for (const r of heroParticles.faceRivulets) {
+              const localT = clamp01((faceT * 1.42 - r.delay) * r.speed);
+              if (localT <= 0.005) continue;
+              const drop = Math.pow(localT, 1.12) * totalDrop;
+              const rxBase = impactX + r.nx * crownR * 1.65;
+              const rw = Math.max(10, crownR * r.width * (0.8 + 0.65 * localT));
+              for (let s = 1; s <= 5; s++) {
+                const sf = s / 5;
+                const sy = faceStartY + drop * sf;
+                const sx =
+                  rxBase +
+                  Math.sin(sf * r.wobbleFreq + r.wobblePhase) * renderedW * r.wobbleAmp;
+                paintSoftEllipse(
+                  maskCtx,
+                  sx,
+                  sy,
+                  rw * (0.85 + 0.25 * sf),
+                  Math.max(rw * 1.2, (drop / 5) * 0.95),
+                  0.55
+                );
+              }
+            }
+            const sheetProgress = smoothstep(0.18, 0.98, faceT);
+            if (sheetProgress > 0.005) {
+              const sheetSpan = totalDrop * sheetProgress * 1.15;
+              const sheetHalfW = Math.max(crownR * 1.85, renderedW * 0.65 * sheetProgress);
+              paintSoftEllipse(
+                maskCtx,
+                impactX,
+                faceStartY + sheetSpan * 0.48,
+                sheetHalfW,
+                Math.max(24, sheetSpan * 0.68),
+                0.68
+              );
+            }
+          }
+
+          layerCtx.save();
+          layerCtx.globalCompositeOperation = 'destination-in';
+          layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+          layerCtx.drawImage(maskCanvas, 0, 0);
+          layerCtx.restore();
+        }
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(layerCanvas, 0, 0);
+
+        // Step 1 viscous pouring stream + wet crown meniscus + Step 2 ballistic splash droplets
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (beamTipY > heroTopY + 2) {
+          const streamEnd = beamT < 1 ? beamTipY : impactY + crownR * 0.14;
+          drawViscousBloodStream(
+            ctx,
+            impactX,
+            heroTopY,
+            streamEnd,
+            impactY,
+            streamHalfW,
+            t,
+            beamT < 1
+          );
+
+          if (crownT > 0.05) {
+            const poolR = Math.max(8, streamHalfW * 2.6 * Math.min(1, crownT * 1.5));
+            const poolGrad = ctx.createRadialGradient(
+              impactX,
+              impactY,
+              0,
+              impactX,
+              impactY,
+              poolR * 1.5
+            );
+            poolGrad.addColorStop(0, 'rgba(195, 16, 14, 0.92)');
+            poolGrad.addColorStop(0.55, 'rgba(130, 8, 8, 0.68)');
+            poolGrad.addColorStop(1, 'rgba(90, 4, 4, 0)');
+            ctx.fillStyle = poolGrad;
+            ctx.beginPath();
+            ctx.ellipse(impactX, impactY + poolR * 0.15, poolR * 1.5, poolR * 0.72, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        if (!reducedMotion && afterHit > 0 && afterHit < 1.35) {
+          const gravity = crownR * 3.8;
+          ctx.save();
+          for (const drop of heroParticles.splashes) {
+            const dt = afterHit - drop.delay;
+            if (dt <= 0 || dt >= drop.life) continue;
+            const p = dt / drop.life;
+            const dx = impactX + Math.cos(drop.angle) * crownR * 1.35 * drop.speed * dt;
+            const dy =
+              impactY +
+              Math.sin(drop.angle) * crownR * 1.25 * drop.speed * dt +
+              0.5 * gravity * dt * dt;
+            const alpha = (1 - p * p) * 0.9;
+            const rad = Math.max(1.2, drop.radius * (renderedW / 1400) * (1 - p * 0.35));
+
+            ctx.fillStyle = `rgba(176, 14, 14, ${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(dx, dy, rad, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (rad > 1.8) {
+              ctx.fillStyle = `rgba(255, 225, 220, ${(alpha * 0.55).toFixed(3)})`;
+              ctx.beginPath();
+              ctx.arc(dx - rad * 0.28, dy - rad * 0.28, rad * 0.32, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+          ctx.restore();
+        }
+
+        if (!reducedMotion) {
+          rafId = requestAnimationFrame(drawFrame);
+        }
+        return;
+      }
+
+      // =====================================================================
+      // ALL OTHER PANELS: Exact original behavior unchanged
+      // =====================================================================
       const beamDur = 0.65;
       const beamT = easeInOutCubic(clamp01(elapsed / beamDur));
       const beamTipY = topY + (impactY - topY) * beamT;
 
-      // Steps 2-4: soak begins the instant the beam lands. The crown burst is
-      // fast; the elliptical soak front then spreads through hair and across
-      // the face at a near-constant pace (0.65s -> 5.45s).
       const soakElapsed = Math.max(0, elapsed - beamDur);
       const soakRaw = clamp01(soakElapsed / 4.8);
       const soakT = 0.85 * soakRaw + 0.15 * easeInOutCubic(soakRaw);
 
-      // 1. Render the crisp 2D blood artwork into layerCanvas
       layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       layerCtx.clearRect(0, 0, cw, ch);
       layerCtx.globalCompositeOperation = 'source-over';
       layerCtx.drawImage(bloodImg, drawX, drawY, renderedW, renderedH);
 
-      // 1b. (hero only) Erase the artwork's own grey halo around the conduit.
-      // Painted source-over it reads as a dull stripe over the lit eclipse,
-      // the title and the body; step 5 redraws the channel as a clean red
-      // line instead. Other scenes keep their painted beam untouched.
-      const eraseHalf = Math.max(26, renderedW * 0.023);
-      const eraseBottom = Math.min(ch, impactY + renderedH * 0.055);
-      if (cleanBeam && eraseBottom > topY + 2) {
-        const eraseGrad = layerCtx.createLinearGradient(
-          impactX - eraseHalf,
-          0,
-          impactX + eraseHalf,
-          0
-        );
-        eraseGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        eraseGrad.addColorStop(0.42, 'rgba(0, 0, 0, 1)');
-        eraseGrad.addColorStop(0.58, 'rgba(0, 0, 0, 1)');
-        eraseGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        layerCtx.save();
-        layerCtx.globalCompositeOperation = 'destination-out';
-        layerCtx.fillStyle = eraseGrad;
-        layerCtx.fillRect(impactX - eraseHalf, topY, eraseHalf * 2, eraseBottom - topY);
-        layerCtx.restore();
-      }
-
-      // 2. Subtle continuous 2D liquid sheen flowing downward strictly inside the blood alpha
       layerCtx.save();
       layerCtx.globalCompositeOperation = 'source-atop';
       const sheenCycle = (elapsed * 0.38) % 1;
@@ -188,7 +606,6 @@ export function BloodOverlay({
       layerCtx.fillStyle = sheenGrad;
       layerCtx.fillRect(drawX, topY, renderedW, renderedH);
 
-      // Gentle downward pulse along the top conduit beam
       if (beamT >= 1 && impactY > topY + 6) {
         const pulsePos = (elapsed * 1.1) % 1;
         const py = topY + (impactY - topY) * pulsePos;
@@ -203,9 +620,6 @@ export function BloodOverlay({
       }
       layerCtx.restore();
 
-      // 3. Reveal mask, staged like liquid soak: beam strip (step 1) ->
-      // crown burst (step 2) -> elliptical soak with drip tongues spreading
-      // through hair, then across the face (steps 3-4).
       const soakSpan = bottomY - impactY + renderedH * 0.16;
       if (soakRaw < 1) {
         maskCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -213,15 +627,17 @@ export function BloodOverlay({
         maskCtx.fillStyle = '#ffffff';
         const seed = spec.conduit.x * 1000 + spec.conduit.impactY * 57;
 
-        // Step 1: falling vertical beam strip
         const beamHalfW = Math.max(18, renderedW * 0.035);
-        maskCtx.fillRect(impactX - beamHalfW, topY - 4, beamHalfW * 2, Math.max(0, beamTipY - topY + 8));
+        maskCtx.fillRect(
+          impactX - beamHalfW,
+          topY - 4,
+          beamHalfW * 2,
+          Math.max(0, beamTipY - topY + 8)
+        );
 
         maskCtx.save();
         maskCtx.filter = `blur(${Math.max(3, Math.round(renderedH * 0.006))}px)`;
 
-        // Step 2: crown burst — a spiky blob soaking outward from the impact
-        // point across the hair crown in the first ~1.1s after landing.
         const burstT = easeOutCubic(clamp01(soakElapsed / 1.1));
         if (burstT > 0.004) {
           const burstR = renderedW * 0.1 * burstT;
@@ -241,10 +657,6 @@ export function BloodOverlay({
           maskCtx.fill();
         }
 
-        // Steps 3-4: elliptical soak front spreading downward from the crown.
-        // Narrower than tall (rx = 0.62*ry) so hair soaks before shoulders;
-        // drip tongues lead the front downward through hair strands, then
-        // across forehead, eyes, cheeks and chin.
         if (soakT > 0.004) {
           const ry = soakSpan * soakT;
           const rx = ry * 0.62;
@@ -267,7 +679,6 @@ export function BloodOverlay({
         }
         maskCtx.restore();
 
-        // Apply 2D reveal mask to layerCanvas
         layerCtx.save();
         layerCtx.globalCompositeOperation = 'destination-in';
         layerCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -275,59 +686,9 @@ export function BloodOverlay({
         layerCtx.restore();
       }
 
-      // 4. Blit final 2D blood layer to visible canvas
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(layerCanvas, 0, 0);
-
-      // 5. (hero only) Redraw the channel as a slim crimson line, matching the
-      // artwork's beam: a bright red core with a whisper of falloff, no bloom.
-      // It drops with the strike, then rests where the blood hits the head.
-      // Other scenes paint nothing here — their artwork already carries the
-      // beam, and a second line read as a second falling stream.
-      const beamHalf = Math.max(7, renderedW * 0.0065);
-      const beamW = Math.round(beamHalf * 2);
-      const beamDeviceW = Math.max(1, Math.round(beamW * dpr));
-      const beamDeviceH = Math.max(1, Math.round(ch * dpr));
-      if (glowCanvas.width !== beamDeviceW || glowCanvas.height !== beamDeviceH) {
-        glowCanvas.width = beamDeviceW;
-        glowCanvas.height = beamDeviceH;
-      }
-
-      const beamEnd = Math.min(ch, beamT < 1 ? beamTipY : impactY + renderedH * 0.055);
-
-      if (cleanBeam && beamEnd > topY + 2) {
-        glowCtx.setTransform(1, 0, 0, 1, 0, 0);
-        glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
-        glowCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        glowCtx.globalCompositeOperation = 'source-over';
-
-        const cross = glowCtx.createLinearGradient(0, 0, beamW, 0);
-        cross.addColorStop(0, 'rgba(255,44,32,0)');
-        cross.addColorStop(0.28, 'rgba(228,22,14,0.4)');
-        cross.addColorStop(0.43, 'rgba(255,54,36,0.92)');
-        cross.addColorStop(0.5, 'rgba(255,84,60,1)');
-        cross.addColorStop(0.57, 'rgba(255,54,36,0.92)');
-        cross.addColorStop(0.72, 'rgba(228,22,14,0.4)');
-        cross.addColorStop(1, 'rgba(255,44,32,0)');
-        glowCtx.fillStyle = cross;
-        glowCtx.fillRect(0, topY, beamW, beamEnd - topY);
-
-        // Never end the line on a hard cut while it is still falling.
-        const tipFade = Math.max(12, beamHalf * 1.8);
-        const tip = glowCtx.createLinearGradient(0, beamEnd - tipFade, 0, beamEnd);
-        tip.addColorStop(0, 'rgba(0,0,0,0)');
-        tip.addColorStop(1, 'rgba(0,0,0,1)');
-        glowCtx.globalCompositeOperation = 'destination-out';
-        glowCtx.fillStyle = tip;
-        glowCtx.fillRect(0, beamEnd - tipFade, beamW, tipFade + 2);
-        glowCtx.globalCompositeOperation = 'source-over';
-
-        // glowCanvas backing is already beamW*dpr x ch*dpr and ctx still has
-        // the identity transform from step 4, so blit at device-pixel size.
-        // (CSS-pixel dest coords here shifted the beam by 1/dpr on phones.)
-        ctx.drawImage(glowCanvas, (impactX - beamHalf) * dpr, 0);
-      }
 
       rafId = requestAnimationFrame(drawFrame);
     };
@@ -337,11 +698,15 @@ export function BloodOverlay({
         rafId = requestAnimationFrame(drawFrame);
       }
     };
+    wakeRef.current = startIfActive;
 
     loadBloodImage(imageKey)
       .then((img) => {
         if (disposed) return;
         bloodImg = img;
+        if (activeRef.current) {
+          startTimeRef.current = performance.now();
+        }
         syncSize();
         startIfActive();
       })
@@ -358,8 +723,6 @@ export function BloodOverlay({
     const intersectionObserver = new IntersectionObserver(
       ([entry]) => {
         inView = entry?.isIntersecting ?? true;
-        // No replay on re-entry: the settled, fully-soaked frame persists,
-        // so scrolling back to a panel never shows a clean face again.
         startIfActive();
       },
       { threshold: 0.05 }
@@ -373,12 +736,13 @@ export function BloodOverlay({
 
     return () => {
       disposed = true;
+      wakeRef.current = null;
       if (rafId) cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       document.removeEventListener('visibilitychange', onVisChange);
     };
-  }, [imageKey, fit, objectPosition[0], objectPosition[1], active]);
+  }, [imageKey, fit, objectPosition[0], objectPosition[1]]);
 
   return (
     <div

@@ -790,9 +790,9 @@ html[data-theme='eclipse'] .paper-grain-overlay {
   filter: saturate(1.85) contrast(1.18) brightness(1.06);
 }
 
-/* Hero face blood runs hotter than the rail panels */
+/* Hero face blood runs deep, wet arterial crimson against the Eclipse */
 .hero-blood-overlay .blood-canvas-2d {
-  filter: saturate(2.05) contrast(1.22) brightness(1.1);
+  filter: saturate(1.45) contrast(1.18) brightness(0.96);
 }
 
 .panel-berserk-badge {
