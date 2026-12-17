@@ -790,6 +790,11 @@ html[data-theme='eclipse'] .paper-grain-overlay {
   filter: saturate(1.85) contrast(1.18) brightness(1.06);
 }
 
+/* Hero face blood runs hotter than the rail panels */
+.hero-blood-overlay .blood-canvas-2d {
+  filter: saturate(2.05) contrast(1.22) brightness(1.1);
+}
+
 .panel-berserk-badge {
   position: absolute;
   top: 0.75rem;
